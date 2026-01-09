@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.openvpn-control" path="/org/gnome/shell/extensions/openvpn-control/">
+    <key name="auto-connect" type="b">
+      <default>false</default>
+      <summary>Auto-connect on startup</summary>
+      <description>Automatically connect to VPN when the extension is enabled</description>
+    </key>
+    <key name="auto-reconnect" type="b">
+      <default>false</default>
+      <summary>Auto-reconnect on failure</summary>
+      <description>Automatically attempt to reconnect if VPN connection drops</description>
+    </key>
+    <key name="reconnect-delay" type="i">
+      <default>10</default>
+      <summary>Reconnect delay in seconds</summary>
+      <description>Time to wait before attempting to reconnect after a failure</description>
+    </key>
+    <key name="show-notifications" type="b">
+      <default>true</default>
+      <summary>Show notifications</summary>
+      <description>Show desktop notifications for VPN events</description>
+    </key>
+    <key name="disconnect-on-logout" type="b">
+      <default>false</default>
+      <summary>Disconnect on logout</summary>
+      <description>Automatically disconnect VPN when logging out or disabling the extension</description>
+    </key>
+  </schema>
+</schemalist>

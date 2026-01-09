@@ -1,0 +1,21 @@
+# Config with secrets - never commit
+config.conf
+
+# VPN config files (contain server info)
+*.ovpn
+
+# Logs
+*.log
+*.log.gz
+
+# Runtime
+openvpn-status.log
+
+# Build artifacts
+openvpn3-linux/
+openvpn-otp/
+.pytest_cache/
+
+# Editor
+*~
+*.swp

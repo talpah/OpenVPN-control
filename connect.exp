@@ -1,0 +1,30 @@
+#!/usr/bin/expect -f
+
+set timeout 30
+
+# Get TOTP from command line argument
+set totp [lindex $argv 0]
+set config [lindex $argv 1]
+
+# Start openvpn (called via pkexec from start.sh)
+spawn openvpn --config $config
+
+# Wait for the challenge prompt and respond with TOTP
+expect {
+    "Enter Authenticator Code" {
+        send "$totp\r"
+        exp_continue
+    }
+    "Initialization Sequence Completed" {
+        # Connection successful, keep the session open
+        interact
+    }
+    timeout {
+        puts "Timeout waiting for VPN connection"
+        exit 1
+    }
+    eof {
+        puts "Connection closed"
+        exit 1
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "OpenVPN Control",
+  "description": "Start, stop, and monitor VPN connection from the system tray",
+  "uuid": "openvpn-control@local",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "settings-schema": "org.gnome.shell.extensions.openvpn-control",
+  "version": 2
+}
