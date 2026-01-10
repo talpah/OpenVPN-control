@@ -51,9 +51,29 @@ sudo dnf install openvpn expect oathtool jq ethtool
 sudo pacman -S openvpn expect oath-toolkit jq ethtool
 ```
 
-### Passwordless sudo (recommended)
+### Permissions Setup (Choose One)
 
-To avoid password prompts when connecting/disconnecting, run from the openvpn-control directory (`$PWD` expands to the full path):
+**Option 1: Linux Capabilities (Recommended - No sudo needed!)**
+
+Grant specific capabilities to openvpn and ip binaries:
+
+```bash
+# Grant capabilities to openvpn
+sudo setcap cap_net_admin,cap_net_raw,cap_dac_override+eip $(which openvpn)
+
+# Grant capabilities to ip (for cleanup)
+sudo setcap cap_net_admin+eip /usr/sbin/ip
+
+# Verify
+getcap $(which openvpn)
+getcap /usr/sbin/ip
+```
+
+The script will automatically detect capabilities and run without sudo!
+
+**Option 2: Passwordless sudo (Fallback)**
+
+If you prefer sudo or capabilities don't work, run from the openvpn-control directory:
 
 ```bash
 sudo sh -c "cat > /etc/sudoers.d/openvpn-control << EOF
@@ -63,6 +83,8 @@ $USER ALL=(root) NOPASSWD: /usr/sbin/ip link delete tun0
 $USER ALL=(root) NOPASSWD: /usr/sbin/ip link delete tun1
 EOF" && sudo chmod 0440 /etc/sudoers.d/openvpn-control
 ```
+
+**See [PERMISSIONS-SETUP.md](PERMISSIONS-SETUP.md) for detailed options including PolicyKit and systemd.**
 
 ## Configuration
 

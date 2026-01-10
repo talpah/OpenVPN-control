@@ -55,13 +55,35 @@ cmd_start() {
 
     # Generate TOTP and connect
     local totp=$(oathtool --totp --base32 "$TOTP_SECRET")
-    sudo /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+
+    # Try without sudo if openvpn has capabilities, otherwise use sudo
+    if command -v openvpn > /dev/null 2>&1; then
+        local ovpn_bin=$(which openvpn)
+        if getcap "$ovpn_bin" 2>/dev/null | grep -q "cap_net_admin"; then
+            # Capabilities are set, run without sudo
+            /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+        else
+            # No capabilities, fall back to sudo
+            sudo /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+        fi
+    else
+        echo "Error: openvpn not found"
+        exit 1
+    fi
 }
 
 cmd_stop() {
     # Kill openvpn process if running
     if pgrep -x openvpn > /dev/null 2>&1; then
-        sudo /usr/bin/pkill -f "openvpn --config"
+        # Check if we own the process
+        local openvpn_pids=$(pgrep -u "$USER" -x openvpn)
+        if [ -n "$openvpn_pids" ]; then
+            # We own it, can kill directly
+            /usr/bin/pkill -u "$USER" -f "openvpn --config"
+        else
+            # Need sudo
+            sudo /usr/bin/pkill -f "openvpn --config"
+        fi
         sleep 1
     fi
 
@@ -75,7 +97,12 @@ cmd_stop() {
             local driver=$(ethtool -i "$tun" 2>/dev/null | grep "^driver:" | awk '{print $2}')
             if [ "$driver" = "ovpn-dco" ]; then
                 echo "Cleaning up orphaned DCO tunnel: $tun"
-                sudo /usr/sbin/ip link delete "$tun" 2>/dev/null || true
+                # Try without sudo first if ip has capabilities
+                if getcap /usr/sbin/ip 2>/dev/null | grep -q "cap_net_admin"; then
+                    /usr/sbin/ip link delete "$tun" 2>/dev/null || true
+                else
+                    sudo /usr/sbin/ip link delete "$tun" 2>/dev/null || true
+                fi
             fi
         fi
     done
