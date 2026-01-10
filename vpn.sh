@@ -65,8 +65,8 @@ cmd_start() {
             # Capabilities are set, run without sudo
             expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         else
-            # No capabilities, fall back to sudo
-            sudo expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+            # No capabilities, fall back to sudo (must use full path to match sudoers config)
+            sudo /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         fi
     else
         echo "Error: openvpn not found"

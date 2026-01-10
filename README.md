@@ -71,6 +71,8 @@ getcap $(which ip)
 
 **Note:** Ensure your .ovpn config file and any referenced certificates are readable by your user (not root-only).
 
+**Security consideration**: Capabilities are granted to the system-wide openvpn binary, allowing all users to create VPN connections. This is fine for single-user systems but may not be suitable for shared/multi-user environments. For user-specific restrictions, use Option 2 (Passwordless Sudo) instead.
+
 The script will automatically detect capabilities and run without sudo!
 
 **Option 2: Passwordless sudo (Fallback)**

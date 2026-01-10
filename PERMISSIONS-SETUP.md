@@ -2,7 +2,7 @@
 
 This document explains how to set up OpenVPN control without needing sudo passwords.
 
-We provide three approaches, with **Linux Capabilities** being the recommended option for security and simplicity.
+We provide multiple approaches, with **Linux Capabilities** being the recommended option for security and simplicity.
 
 ## Option 1: Linux Capabilities (Recommended)
 
@@ -51,7 +51,9 @@ sudo setcap cap_net_admin+eip $(which ip)
 
 ### Disadvantages:
 - ❌ Capabilities may be reset on package upgrades (need to reapply)
-- ❌ All users can use openvpn (if this is a concern)
+- ⚠️ **Security consideration**: Capabilities are granted to the global binary, allowing ALL users on the system to use openvpn with elevated network privileges
+  - Acceptable for single-user systems or trusted multi-user environments
+  - On shared/untrusted systems, consider using Option 2 (Passwordless Sudo) instead, which restricts access to specific users
 
 ---
 
@@ -119,16 +121,36 @@ sudo setcap cap_net_admin,cap_net_raw+eip $(which openvpn)
 sudo setcap cap_net_admin+eip $(which ip)
 ```
 
-You can create a post-update hook to automate this:
+You can create a post-update hook to automate this (optional):
 
 ```bash
-# For Ubuntu/Debian (apt)
+# For Ubuntu/Debian (apt) - OPTIONAL
 sudo tee /etc/apt/apt.conf.d/99openvpn-capabilities > /dev/null << 'EOF'
 DPkg::Post-Invoke {
   "OVPN=$(command -v openvpn 2>/dev/null) && [ -n \"$OVPN\" ] && setcap cap_net_admin,cap_net_raw+eip \"$OVPN\"";
   "IP=$(command -v ip 2>/dev/null) && [ -n \"$IP\" ] && setcap cap_net_admin+eip \"$IP\"";
 };
 EOF
+```
+
+**Security Warning**: The apt hook automatically reapplies capabilities after every package update. While convenient, this means:
+- Capabilities persist even if intentionally removed
+- On multi-user systems, this permanently grants network privileges to all users
+- Consider using a manual helper script instead if security is a primary concern
+
+Alternative manual approach:
+```bash
+# Create a helper script instead
+cat > ~/reapply-vpn-caps.sh << 'EOF'
+#!/bin/bash
+sudo setcap cap_net_admin,cap_net_raw+eip $(command -v openvpn)
+sudo setcap cap_net_admin+eip $(command -v ip)
+echo "Capabilities reapplied successfully"
+EOF
+chmod +x ~/reapply-vpn-caps.sh
+
+# Run manually after openvpn updates:
+~/reapply-vpn-caps.sh
 ```
 
 ## Migrating from Sudo to Capabilities
