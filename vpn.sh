@@ -60,8 +60,8 @@ cmd_start() {
     if command -v openvpn > /dev/null 2>&1; then
         local ovpn_bin=$(which openvpn)
         local caps=$(getcap "$ovpn_bin" 2>/dev/null || echo "")
-        # Check for both required capabilities
-        if echo "$caps" | grep -q "cap_net_admin" && echo "$caps" | grep -q "cap_net_raw"; then
+        # Check for both required capabilities (with +eip or +ep flags)
+        if echo "$caps" | grep -qE 'cap_net_admin[,+]' && echo "$caps" | grep -qE 'cap_net_raw[,+]'; then
             # Capabilities are set, run without sudo
             /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         else
@@ -75,17 +75,9 @@ cmd_start() {
 }
 
 cmd_stop() {
-    # Kill openvpn process if running
-    if pgrep -x openvpn > /dev/null 2>&1; then
-        # Check if we own the process
-        local openvpn_pids=$(pgrep -u "$USER" -x openvpn)
-        if [ -n "$openvpn_pids" ]; then
-            # We own it, can kill directly
-            /usr/bin/pkill -u "$USER" -f "openvpn --config"
-        else
-            # Need sudo
-            sudo /usr/bin/pkill -f "openvpn --config"
-        fi
+    # Kill openvpn process if running (only our own processes)
+    if pgrep -u "$USER" -f "openvpn --config" > /dev/null 2>&1; then
+        /usr/bin/pkill -u "$USER" -f "openvpn --config"
         sleep 1
     fi
 
@@ -100,7 +92,7 @@ cmd_stop() {
             if [ "$driver" = "ovpn-dco" ]; then
                 echo "Cleaning up orphaned DCO tunnel: $tun"
                 # Try without sudo first if ip has capabilities
-                if getcap /usr/sbin/ip 2>/dev/null | grep -q "cap_net_admin"; then
+                if getcap /usr/sbin/ip 2>/dev/null | grep -qE 'cap_net_admin[,+]'; then
                     /usr/sbin/ip link delete "$tun" 2>/dev/null || true
                 else
                     sudo /usr/sbin/ip link delete "$tun" 2>/dev/null || true
