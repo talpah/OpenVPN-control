@@ -62,11 +62,11 @@ Grant specific capabilities to openvpn and ip binaries:
 sudo setcap cap_net_admin,cap_net_raw+eip $(which openvpn)
 
 # Grant capabilities to ip (for cleanup)
-sudo setcap cap_net_admin+eip /usr/sbin/ip
+sudo setcap cap_net_admin+eip $(which ip)
 
 # Verify
 getcap $(which openvpn)
-getcap /usr/sbin/ip
+getcap $(which ip)
 ```
 
 **Note:** Ensure your .ovpn config file and any referenced certificates are readable by your user (not root-only).

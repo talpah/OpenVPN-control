@@ -58,15 +58,15 @@ cmd_start() {
 
     # Try without sudo if openvpn has capabilities, otherwise use sudo
     if command -v openvpn > /dev/null 2>&1; then
-        local ovpn_bin=$(which openvpn)
+        local ovpn_bin=$(command -v openvpn)
         local caps=$(getcap "$ovpn_bin" 2>/dev/null || echo "")
         # Check for both required capabilities (with +eip or +ep flags)
         if echo "$caps" | grep -qE 'cap_net_admin[,+]' && echo "$caps" | grep -qE 'cap_net_raw[,+]'; then
             # Capabilities are set, run without sudo
-            /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+            expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         else
             # No capabilities, fall back to sudo
-            sudo /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
+            sudo expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         fi
     else
         echo "Error: openvpn not found"
@@ -77,7 +77,7 @@ cmd_start() {
 cmd_stop() {
     # Kill openvpn process if running (only our own processes)
     if pgrep -u "$USER" -f "openvpn --config" > /dev/null 2>&1; then
-        /usr/bin/pkill -u "$USER" -f "openvpn --config"
+        pkill -u "$USER" -f "openvpn --config"
         sleep 1
     fi
 
@@ -92,10 +92,11 @@ cmd_stop() {
             if [ "$driver" = "ovpn-dco" ]; then
                 echo "Cleaning up orphaned DCO tunnel: $tun"
                 # Try without sudo first if ip has capabilities
-                if getcap /usr/sbin/ip 2>/dev/null | grep -qE 'cap_net_admin[,+]'; then
-                    /usr/sbin/ip link delete "$tun" 2>/dev/null || true
+                local ip_bin=$(command -v ip)
+                if [ -n "$ip_bin" ] && getcap "$ip_bin" 2>/dev/null | grep -qE 'cap_net_admin[,+]'; then
+                    "$ip_bin" link delete "$tun" 2>/dev/null || true
                 else
-                    sudo /usr/sbin/ip link delete "$tun" 2>/dev/null || true
+                    sudo "$ip_bin" link delete "$tun" 2>/dev/null || true
                 fi
             fi
         fi

@@ -26,18 +26,21 @@ getcap $(which openvpn)
 **Note:** We deliberately do NOT use `CAP_DAC_OVERRIDE` as it would allow openvpn to read any file on the system (including /etc/shadow), creating a security risk. Instead, ensure your .ovpn config and certificate files are readable by your user:
 
 ```bash
-# Make VPN configs readable by your user
-chmod 600 ~/.config/openvpn/*.ovpn  # or wherever you store them
-# Or for the current directory
-chmod 644 *.ovpn
+# Make VPN configs readable by your user (recommended: 600 for security)
+chmod 600 *.ovpn  # Only you can read/write (most secure)
+
+# Alternative if other users need read access:
+# chmod 644 *.ovpn  # Everyone can read, only you can write (less secure)
 ```
+
+**Security note**: Use `600` (owner-only) to prevent other users on the system from reading your VPN credentials and certificates.
 
 ### Cleanup permissions for ip command
 
 For deleting network interfaces without sudo:
 
 ```bash
-sudo setcap cap_net_admin+eip /usr/sbin/ip
+sudo setcap cap_net_admin+eip $(which ip)
 ```
 
 ### Advantages:
@@ -113,7 +116,7 @@ It's the simplest, most secure, and works reliably. Just remember to reapply cap
 ```bash
 # After openvpn updates, run:
 sudo setcap cap_net_admin,cap_net_raw+eip $(which openvpn)
-sudo setcap cap_net_admin+eip /usr/sbin/ip
+sudo setcap cap_net_admin+eip $(which ip)
 ```
 
 You can create a post-update hook to automate this:
@@ -122,11 +125,46 @@ You can create a post-update hook to automate this:
 # For Ubuntu/Debian (apt)
 sudo tee /etc/apt/apt.conf.d/99openvpn-capabilities > /dev/null << 'EOF'
 DPkg::Post-Invoke {
-  "if [ -f /usr/sbin/openvpn ]; then setcap cap_net_admin,cap_net_raw+eip /usr/sbin/openvpn; fi";
-  "if [ -f /usr/sbin/ip ]; then setcap cap_net_admin+eip /usr/sbin/ip; fi";
+  "OVPN=$(command -v openvpn 2>/dev/null) && [ -n \"$OVPN\" ] && setcap cap_net_admin,cap_net_raw+eip \"$OVPN\"";
+  "IP=$(command -v ip 2>/dev/null) && [ -n \"$IP\" ] && setcap cap_net_admin+eip \"$IP\"";
 };
 EOF
 ```
+
+## Migrating from Sudo to Capabilities
+
+If you've been using the sudo approach and want to switch to capabilities:
+
+1. **Disconnect any running VPN connection first** (while still using sudo):
+   ```bash
+   ./vpn.sh stop
+   ```
+
+2. **Set up capabilities**:
+   ```bash
+   sudo setcap cap_net_admin,cap_net_raw+eip $(which openvpn)
+   sudo setcap cap_net_admin+eip $(which ip)
+   ```
+
+3. **Verify capabilities are set**:
+   ```bash
+   getcap $(which openvpn)
+   getcap $(which ip)
+   ```
+
+4. **Test the new setup**:
+   ```bash
+   ./vpn.sh start  # Should work without password prompt
+   ```
+
+5. **Remove sudo configuration** (optional):
+   ```bash
+   sudo rm /etc/sudoers.d/openvpn-control
+   ```
+
+**Note**: If you have VPN connections running as root (started with sudo), you'll need to stop them with sudo before the capability-based approach can manage them. The script only manages processes owned by your user.
+
+---
 
 ## Testing
 
