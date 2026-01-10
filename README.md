@@ -59,7 +59,7 @@ Grant specific capabilities to openvpn and ip binaries:
 
 ```bash
 # Grant capabilities to openvpn
-sudo setcap cap_net_admin,cap_net_raw,cap_dac_override+eip $(which openvpn)
+sudo setcap cap_net_admin,cap_net_raw+eip $(which openvpn)
 
 # Grant capabilities to ip (for cleanup)
 sudo setcap cap_net_admin+eip /usr/sbin/ip
@@ -68,6 +68,8 @@ sudo setcap cap_net_admin+eip /usr/sbin/ip
 getcap $(which openvpn)
 getcap /usr/sbin/ip
 ```
+
+**Note:** Ensure your .ovpn config file and any referenced certificates are readable by your user (not root-only).
 
 The script will automatically detect capabilities and run without sudo!
 
@@ -84,7 +86,7 @@ $USER ALL=(root) NOPASSWD: /usr/sbin/ip link delete tun1
 EOF" && sudo chmod 0440 /etc/sudoers.d/openvpn-control
 ```
 
-**See [PERMISSIONS-SETUP.md](PERMISSIONS-SETUP.md) for detailed options including PolicyKit and systemd.**
+**See [PERMISSIONS-SETUP.md](PERMISSIONS-SETUP.md) for detailed setup instructions and alternative permission options.**
 
 ## Configuration
 

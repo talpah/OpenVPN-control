@@ -59,7 +59,9 @@ cmd_start() {
     # Try without sudo if openvpn has capabilities, otherwise use sudo
     if command -v openvpn > /dev/null 2>&1; then
         local ovpn_bin=$(which openvpn)
-        if getcap "$ovpn_bin" 2>/dev/null | grep -q "cap_net_admin"; then
+        local caps=$(getcap "$ovpn_bin" 2>/dev/null || echo "")
+        # Check for both required capabilities
+        if echo "$caps" | grep -q "cap_net_admin" && echo "$caps" | grep -q "cap_net_raw"; then
             # Capabilities are set, run without sudo
             /usr/bin/expect "$SCRIPT_DIR/connect.exp" "$totp" "$SCRIPT_DIR/$OVPN_PROFILE"
         else
