@@ -1,10 +1,13 @@
 #!/usr/bin/expect -f
 
-set timeout 30
+set timeout 60
 
 # Get TOTP from command line argument
 set totp [lindex $argv 0]
 set config [lindex $argv 1]
+
+# Enable verbose logging
+log_user 1
 
 # Start openvpn (called via pkexec from start.sh)
 spawn openvpn --config $config
@@ -16,15 +19,19 @@ expect {
         exp_continue
     }
     "Initialization Sequence Completed" {
-        # Connection successful, keep the session open
+        puts "\n*** VPN Connected ***"
         interact
     }
+    -re {(.+)\n} {
+        # Print each line as it comes (for debugging)
+        exp_continue
+    }
     timeout {
-        puts "Timeout waiting for VPN connection"
+        puts "\n*** Timeout waiting for VPN connection ***"
         exit 1
     }
     eof {
-        puts "Connection closed"
+        puts "\n*** Connection closed ***"
         exit 1
     }
 }

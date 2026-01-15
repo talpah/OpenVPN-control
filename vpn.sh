@@ -10,6 +10,10 @@ SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 
 # --- Helper Functions ---
 
+has_cmd() {
+    command -v "$1" > /dev/null 2>&1 || [ -x "/usr/sbin/$1" ]
+}
+
 load_config() {
     if [ ! -f "$SCRIPT_DIR/config.conf" ]; then
         echo "Error: config.conf not found. Copy config.conf.example and fill in your values."
@@ -106,8 +110,40 @@ cmd_status() {
     echo "Connected: $ip"
 }
 
+cmd_install_deps() {
+    local missing=()
+
+    # Map commands to package names (Debian/Ubuntu)
+    declare -A pkg_map=(
+        [openvpn]="openvpn"
+        [jq]="jq"
+        [expect]="expect"
+        [oathtool]="oathtool"
+        [ethtool]="ethtool"
+    )
+
+    for cmd in "${!pkg_map[@]}"; do
+        if ! has_cmd "$cmd"; then
+            missing+=("${pkg_map[$cmd]}")
+        fi
+    done
+
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "All required tools are already installed."
+        return 0
+    fi
+
+    echo "Missing packages: ${missing[*]}"
+    echo "Installing with apt..."
+    sudo apt update && sudo apt install -y "${missing[@]}"
+    echo "Done."
+}
+
 cmd_healthcheck() {
     local errors=0
+    local install_mode=0
+
+    [ "$1" = "--install" ] && install_mode=1
 
     # Required files
     for file in connect.exp config.conf; do
@@ -124,9 +160,11 @@ cmd_healthcheck() {
     fi
 
     # Required commands
+    local missing_cmds=()
     for cmd in openvpn jq expect oathtool ethtool; do
-        if ! command -v "$cmd" > /dev/null 2>&1; then
+        if ! has_cmd "$cmd"; then
             echo "MISSING: $cmd command not installed"
+            missing_cmds+=("$cmd")
             errors=$((errors + 1))
         fi
     done
@@ -134,9 +172,19 @@ cmd_healthcheck() {
     if [ $errors -eq 0 ]; then
         echo "OK"
         exit 0
-    else
-        exit 1
     fi
+
+    # Offer to install missing commands
+    if [ ${#missing_cmds[@]} -gt 0 ] && [ $install_mode -eq 1 ]; then
+        echo ""
+        cmd_install_deps
+        exit $?
+    elif [ ${#missing_cmds[@]} -gt 0 ]; then
+        echo ""
+        echo "Run './vpn.sh healthcheck --install' to install missing tools."
+    fi
+
+    exit 1
 }
 
 cmd_help() {
@@ -147,7 +195,7 @@ cmd_help() {
     echo "  stop         Disconnect VPN"
     echo "  status       Show connection status"
     echo "  ip           Output VPN IP address (for scripts)"
-    echo "  healthcheck  Verify configuration"
+    echo "  healthcheck  Verify configuration (use --install to install missing tools)"
     echo "  help         Show this help"
 }
 
@@ -158,6 +206,6 @@ case "${1:-help}" in
     stop)        cmd_stop ;;
     status)      cmd_status ;;
     ip)          cmd_ip ;;
-    healthcheck) cmd_healthcheck ;;
+    healthcheck) cmd_healthcheck "$2" ;;
     help|*)      cmd_help ;;
 esac
